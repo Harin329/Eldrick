@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "types": ["@cloudflare/workers-types"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true
+  },
+  // The Worker source only. Tests and the eval run on Node and are checked by
+  // tsconfig.node.json — mixing @types/node and workers-types in one global
+  // scope makes `fetch`, `Request` and friends ambiguous.
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules"]
+}

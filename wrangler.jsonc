@@ -1,0 +1,71 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eldrick",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+
+  // nodejs_compat: required by @cloudflare/computer.
+  // experimental: required by the worker-shell and worker-javascript backends
+  //               (they load Dynamic Workers through the Worker Loader binding).
+  "compatibility_flags": ["nodejs_compat", "experimental"],
+
+  "observability": {
+    "enabled": true
+  },
+
+  "durable_objects": {
+    "bindings": [{ "name": "COACH", "class_name": "SeasonCoach" }]
+  },
+
+  // The workspace is backed by the DO's own SQLite storage, so the class must
+  // be a SQLite-backed DO. This cannot be changed after the fact.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SeasonCoach"] }],
+
+  // Worker Loader: backs both isolate execution backends.
+  "worker_loaders": [{ "binding": "LOADER" }],
+
+  "vars": {
+    // Local wall-clock offset used to place the nightly alarm at ~02:00 for the
+    // player, expressed in minutes relative to UTC. Alarms are scheduled in UTC.
+    // Example: -420 = UTC-07:00 (US Pacific, summer).
+    "COACH_TZ_OFFSET_MINUTES": "-420",
+    "COACH_NIGHTLY_HOUR_LOCAL": "2",
+    "COACH_PLAYER_ID": "default",
+
+    // Model routing. See docs/ARCHITECTURE.md §Model selection.
+    // Provider is "moonshot" or "anthropic".
+    "COACH_MODEL_PROVIDER": "moonshot",
+    "COACH_MODEL_ID": "kimi-k2.7",
+    "COACH_MODEL_BASE_URL": "https://api.moonshot.ai/v1",
+
+    // Ingestion sources. Left blank the coach runs in "no new data" mode, which
+    // is a clean no-op night rather than an error.
+    "ROUNDS_API_URL": "",
+    "RECOVERY_API_URL": "",
+
+    // Phase 6 push target. A webhook that accepts {"title","body"} as JSON —
+    // ntfy, Pushover and most phone-notification services fit this shape.
+    "NOTIFY_WEBHOOK_URL": ""
+  }
+
+  // ---------------------------------------------------------------------------
+  // Container backend (optional, off by default).
+  //
+  // The nightly loop is designed to run entirely on the isolate backends. The
+  // container exists for the small set of work that genuinely needs a Linux
+  // userland: scipy/statsmodels, GDAL, PDF generation for tournament dossiers.
+  // Turn it on only when you actually want tournament mode, and expect the
+  // nightly cost profile to change if it starts firing on ordinary nights.
+  //
+  // Requires a container image running `computerd`. See docs/RUNBOOK.md.
+  //
+  // "containers": [
+  //   {
+  //     "class_name": "SeasonCoach",
+  //     "image": "./Dockerfile",
+  //     "instance_type": "standard",
+  //     "max_instances": 1
+  //   }
+  // ]
+  // ---------------------------------------------------------------------------
+}
