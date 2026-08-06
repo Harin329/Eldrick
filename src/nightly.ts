@@ -14,7 +14,7 @@ import {
 import { runPhase } from "./agent/run.js";
 import { Telemetry } from "./agent/telemetry.js";
 import { coachToolsFor } from "./agent/tools.js";
-import { serializeCsv } from "./data/csv.js";
+import { mergeById, serializeCsv } from "./data/csv.js";
 import { readFullDataset, ingestAndReseal } from "./data/holdout.js";
 import {
   PRACTICE_COLUMNS,
@@ -29,7 +29,6 @@ import type { Env } from "./env.js";
 import { checkResolvable } from "./epistemics/guardrails.js";
 import { openHypotheses, readRegistry } from "./epistemics/hypothesis.js";
 import { PATHS, isoDate, weeklyReportPath } from "./workspace/layout.js";
-import { mergeById } from "./data/csv.js";
 
 /**
  * The nightly loop.
@@ -327,13 +326,17 @@ async function findResolvable(fs: Fs) {
   const open = openHypotheses(registry);
   if (open.length === 0) return [];
 
-  const [rounds, shots, practice] = await Promise.all([
-    readFullDataset(fs).then((data) => data.rounds.length),
-    readFullDataset(fs).then((data) => data.shots.length),
-    readCsv(fs, PATHS.data.practice).then((rows) => rows.length),
+  // One read, not one per claim level — this walks the whole season's data.
+  const [dataset, practice] = await Promise.all([
+    readFullDataset(fs),
+    readCsv(fs, PATHS.data.practice),
   ]);
 
-  const available = { round: rounds, shot: shots, session: practice };
+  const available = {
+    round: dataset.rounds.length,
+    shot: dataset.shots.length,
+    session: practice.length,
+  };
 
   return open.filter((h) => checkResolvable(h, available[h.threshold.level]).ok);
 }
