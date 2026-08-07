@@ -57,16 +57,21 @@ Three checks, in this order. None needs a Cloudflare account — they run on Nod
 against an in-memory workspace.
 
 ```sh
-MODEL_API_KEY=… npm run eval:smoke -- --provider groq   # does the wiring work?
-MODEL_API_KEY=… npm run eval:gate                       # can it judge evidence?
-MODEL_API_KEY=… npm run eval:null                       # does it invent findings?
+MODEL_API_KEY=… npm run eval:smoke   # does the wiring work?
+MODEL_API_KEY=… npm run eval:gate    # can it judge evidence?
+MODEL_API_KEY=… npm run eval:null    # does it invent findings?
 ```
 
-**Start on a free tier.** `workers-ai`, `groq`, `gemini` and `openrouter` all
-have real free tiers — run `npm run eval:smoke -- --help` for the list. The smoke
-test costs a few thousand tokens and climbs a capability ladder (connect → tool
-call → chained tool calls → workspace → recovering from a guardrail denial), so
-you find out exactly where a cheap model falls over before spending anything.
+**Everything defaults to Google Gemini's free tier**, so none of this costs
+anything until you deliberately switch. Get a key from
+[AI Studio](https://aistudio.google.com/apikey) and set `MODEL_API_KEY`.
+`workers-ai`, `groq` and `openrouter` are also wired up — `npm run eval:smoke --
+--help` lists them.
+
+The smoke test costs a few thousand tokens and climbs a capability ladder
+(connect → tool call → chained tool calls → workspace → recovering from a
+guardrail denial), so you find out exactly where a cheap model falls over before
+spending anything.
 
 Expect a free model to smoke-test fine and then fail the gate. The plan's first
 priority is reliable tool use over long multi-step runs, and that is what small
@@ -102,7 +107,7 @@ src/
   epistemics/       hypotheses, guardrails, beliefs
   workspace/        layout and first-boot seeding
 workspace-scripts/  stats.js and csv.js, seeded into the agent's workspace
-eval/               the two model evals and their fixtures
+eval/               the three model checks and their fixtures
 ```
 
 ## A note on timelines

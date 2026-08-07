@@ -1,4 +1,5 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import type { Env } from "../env.js";
@@ -52,30 +53,45 @@ export function createModelFrom(config: ModelConfig): ModelChoice {
     );
   }
 
-  if (config.provider === "anthropic") {
-    return {
-      model: createAnthropic({ apiKey: config.apiKey })(modelId),
-      provider: config.provider,
-      modelId,
-      free,
-    };
+  const choice = { provider: config.provider, modelId, free };
+  const baseURL = resolveBaseUrl(config.provider, config.baseUrl, config.accountId);
+
+  switch (preset.transport) {
+    case "anthropic":
+      return { model: createAnthropic({ apiKey: config.apiKey })(modelId), ...choice };
+
+    case "google":
+      // Native rather than Google's OpenAI-compatible shim. The shim has
+      // historically been fussier about tool schemas, and every phase of the
+      // nightly loop is tool calls — that is not a place to accept friction.
+      return {
+        model: createGoogleGenerativeAI({
+          apiKey: config.apiKey,
+          // Only set when overridden; otherwise let the SDK pick the endpoint.
+          ...(baseURL ? { baseURL } : {}),
+        })(modelId),
+        ...choice,
+      };
+
+    case "openai":
+    default:
+      // Moonshot, Groq, OpenRouter and Workers AI all speak the OpenAI wire
+      // format, so one code path covers them with nothing but a base URL.
+      return {
+        model: createOpenAICompatible({
+          name: config.provider,
+          baseURL,
+          apiKey: config.apiKey,
+        })(modelId),
+        ...choice,
+      };
   }
-
-  // Everything else speaks the OpenAI wire format, so one code path covers
-  // Moonshot, Groq, Gemini, OpenRouter and Workers AI — no extra dependencies
-  // and no per-vendor SDK version to keep in step.
-  const provider = createOpenAICompatible({
-    name: config.provider,
-    baseURL: resolveBaseUrl(config.provider, config.baseUrl, config.accountId),
-    apiKey: config.apiKey,
-  });
-
-  return { model: provider(modelId), provider: config.provider, modelId, free };
 }
 
 /** Build a model from Worker environment variables. */
 export function createModel(env: Env): ModelChoice {
-  const name = env.COACH_MODEL_PROVIDER?.trim() || "moonshot";
+  // Free by default, so an unconfigured deploy cannot quietly run up a bill.
+  const name = env.COACH_MODEL_PROVIDER?.trim() || "gemini";
 
   if (!isProviderName(name)) {
     throw new Error(

@@ -30,9 +30,21 @@ describe("provider registry", () => {
 
   it("gives every OpenAI-compatible provider a base URL", () => {
     for (const name of PROVIDER_NAMES) {
-      if (name === "anthropic") continue; // uses its own SDK
+      // Native-SDK providers supply their own endpoint.
+      if (PROVIDERS[name].transport !== "openai") continue;
       expect(PROVIDERS[name].baseUrl, `${name} base url`).toMatch(/^https:\/\//);
     }
+  });
+
+  it("lists gemini first, since that is where the docs send you", () => {
+    expect(PROVIDER_NAMES[0]).toBe("gemini");
+  });
+
+  it("reaches Gemini through the native SDK, not the OpenAI shim", () => {
+    // The shim is fussier about tool schemas, and every phase of the loop is
+    // tool calls. Regressing this would be a quiet, hard-to-diagnose failure.
+    expect(PROVIDERS.gemini.transport).toBe("google");
+    expect(PROVIDERS.gemini.baseUrl).toBe("");
   });
 
   it("recognises known names and rejects unknown ones", () => {
@@ -50,6 +62,16 @@ describe("provider registry", () => {
 describe("resolveBaseUrl", () => {
   it("returns the preset URL when nothing is overridden", () => {
     expect(resolveBaseUrl("groq", undefined, undefined)).toBe(PROVIDERS.groq.baseUrl);
+  });
+
+  it("returns empty for native providers, meaning 'use the SDK default'", () => {
+    expect(resolveBaseUrl("gemini", undefined, undefined)).toBe("");
+  });
+
+  it("still lets a native provider be pointed at a gateway", () => {
+    expect(resolveBaseUrl("gemini", "https://gateway.test/v1", undefined)).toBe(
+      "https://gateway.test/v1",
+    );
   });
 
   it("prefers an explicit override, which is how a stale preset gets fixed", () => {
@@ -118,19 +140,19 @@ describe("createModelFrom", () => {
 });
 
 describe("createModel from Worker env", () => {
-  it("defaults to the plan's production provider", () => {
+  it("defaults to a free provider so an unconfigured deploy costs nothing", () => {
     const choice = createModel({ MODEL_API_KEY: "k" } as Env);
-    expect(choice.provider).toBe("moonshot");
-    expect(choice.free).toBe(false);
+    expect(choice.provider).toBe("gemini");
+    expect(choice.free).toBe(true);
   });
 
-  it("selects a free provider when configured", () => {
+  it("selects a paid provider when configured", () => {
     const choice = createModel({
       MODEL_API_KEY: "k",
-      COACH_MODEL_PROVIDER: "groq",
+      COACH_MODEL_PROVIDER: "moonshot",
     } as Env);
-    expect(choice.provider).toBe("groq");
-    expect(choice.free).toBe(true);
+    expect(choice.provider).toBe("moonshot");
+    expect(choice.free).toBe(false);
   });
 
   it("treats blank overrides as unset rather than as empty URLs", () => {

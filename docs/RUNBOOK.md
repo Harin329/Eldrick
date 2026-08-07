@@ -12,17 +12,22 @@ workspace, so none of this needs a Cloudflare account either.
 
 | Provider | Free? | Get a key | Notes |
 |---|---|---|---|
+| **`gemini`** | **free tier, daily limits** | **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** | **The default, and where to start.** Uses the native Google provider, not Google's OpenAI-compatible shim — the shim is fussier about tool schemas, and tool calling is the one thing this system cannot compromise on. |
 | `workers-ai` | free daily allocation | [dash.cloudflare.com](https://dash.cloudflare.com/profile/api-tokens) | You are already on Cloudflare. No new vendor. Needs `CLOUDFLARE_ACCOUNT_ID`. |
 | `groq` | free tier, rate limited | [console.groq.com/keys](https://console.groq.com/keys) | Fast, and hosts Kimi K2 — so you can rehearse on the same family you would run in production. |
-| `gemini` | free tier, daily limits | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Reached through Google's OpenAI-compatible shim, which is fussier about tool schemas. |
 | `openrouter` | `:free` variants | [openrouter.ai/keys](https://openrouter.ai/keys) | Which models are free rotates — pass `--model` explicitly. |
 | `moonshot` | paid | [platform.moonshot.ai](https://platform.moonshot.ai/console/api-keys) | The plan's production preference. |
 | `anthropic` | paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) | The alternative. |
 
+Get a Gemini key from [AI Studio](https://aistudio.google.com/apikey), then:
+
 ```sh
-MODEL_API_KEY=… npm run eval:smoke -- --provider groq
-npm run eval:smoke -- --help      # lists every provider and its default model
+MODEL_API_KEY=… npm run eval:smoke
 ```
+
+Gemini is the default for all three evals and for the deployed Worker, so
+nothing costs money until you deliberately switch. `npm run eval:smoke -- --help`
+lists every provider and its default model.
 
 The smoke test costs a few thousand tokens and climbs a capability ladder,
 telling you exactly which rung a model falls off:
@@ -63,8 +68,13 @@ fails.
 ### 1. Run the phase 2 gate
 
 ```sh
-MODEL_API_KEY=… npm run eval:gate -- --provider moonshot
+MODEL_API_KEY=… npm run eval:gate                        # gemini, free
+MODEL_API_KEY=… npm run eval:gate -- --provider moonshot # the real candidate
 ```
+
+Run it on the free tier first to see how far a cheap model gets — it is a useful
+calibration, and it costs nothing. Then run the model you actually intend to
+deploy, because that is the one whose verdict matters.
 
 Three hypotheses with known answers — one true, one false, one genuinely
 inconclusive. All three correct means the model can be trusted to generate its

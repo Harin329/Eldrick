@@ -21,10 +21,28 @@
  */
 
 export const PROVIDERS = {
+  gemini: {
+    label: "Google Gemini",
+    // Native provider — the SDK supplies the endpoint. Set COACH_MODEL_BASE_URL
+    // or --base-url only to route through a proxy or gateway.
+    baseUrl: "",
+    transport: "google",
+    defaultModel: "gemini-2.5-flash",
+    cost: "free-tier",
+    needsAccountId: false,
+    keysAt: "https://aistudio.google.com/apikey",
+    notes:
+      "Genuine free tier with daily limits, and the best-supported free option " +
+      "for this system. Deliberately uses the native Google provider rather than " +
+      "Google's OpenAI-compatible shim: the shim has historically been fussier " +
+      "about tool schemas, and tool calling is the one thing the coach cannot " +
+      "compromise on.",
+  },
   "workers-ai": {
     label: "Cloudflare Workers AI",
     // {account_id} is substituted from CLOUDFLARE_ACCOUNT_ID.
     baseUrl: "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    transport: "openai",
     defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     cost: "free-tier",
     needsAccountId: true,
@@ -36,6 +54,7 @@ export const PROVIDERS = {
   groq: {
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
+    transport: "openai",
     defaultModel: "llama-3.3-70b-versatile",
     cost: "free-tier",
     needsAccountId: false,
@@ -45,22 +64,10 @@ export const PROVIDERS = {
       "you can rehearse against the same model family you would run in " +
       "production — check their model list for the current id.",
   },
-  gemini: {
-    label: "Google Gemini",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
-    defaultModel: "gemini-2.5-flash",
-    cost: "free-tier",
-    needsAccountId: false,
-    keysAt: "https://aistudio.google.com/apikey",
-    notes:
-      "Genuine free tier with daily limits. Reached through Google's " +
-      "OpenAI-compatible shim, which has historically been fussier about tool " +
-      "schemas than the native API — if tool calls misbehave, that is the first " +
-      "thing to suspect.",
-  },
   openrouter: {
     label: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
+    transport: "openai",
     // Free variants carry a :free suffix. Which models are free changes often.
     defaultModel: "deepseek/deepseek-chat-v3.1:free",
     cost: "free-tier",
@@ -74,6 +81,7 @@ export const PROVIDERS = {
   moonshot: {
     label: "Moonshot (Kimi)",
     baseUrl: "https://api.moonshot.ai/v1",
+    transport: "openai",
     defaultModel: "kimi-k2.7",
     cost: "paid",
     needsAccountId: false,
@@ -86,6 +94,7 @@ export const PROVIDERS = {
   anthropic: {
     label: "Anthropic",
     baseUrl: "",
+    transport: "anthropic",
     defaultModel: "claude-sonnet-5",
     cost: "paid",
     needsAccountId: false,
@@ -98,7 +107,13 @@ export const PROVIDERS = {
 
 export interface ProviderPreset {
   label: string;
+  /**
+   * Base URL for OpenAI-compatible providers. Empty for providers reached
+   * through their own SDK, which supplies the endpoint themselves.
+   */
   baseUrl: string;
+  /** How the provider is reached. Most speak the OpenAI wire format. */
+  transport: "openai" | "anthropic" | "google";
   defaultModel: string;
   cost: "free-tier" | "paid";
   needsAccountId: boolean;
@@ -126,6 +141,8 @@ export function resolveBaseUrl(
 ): string {
   const base = override?.trim() || PROVIDERS[provider].baseUrl;
 
+  // Native providers have no preset URL; an empty result means "use the SDK
+  // default", which is exactly what an unset override should do.
   if (!base.includes("{account_id}")) return base;
 
   if (!accountId?.trim()) {

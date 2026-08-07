@@ -19,6 +19,13 @@ async function main(): Promise<void> {
   const choice = modelFromArgs("npm run eval:gate --");
   console.log(banner(choice, "resolving three hypotheses with known answers"));
 
+  if (choice.free) {
+    console.log(
+      "  Note: free-tier model. Failing here is the expected result and tells you\n" +
+        "  the plumbing is fine but the judgement is not — move up, do not debug.\n",
+    );
+  }
+
   const summary = await runGate({ model: choice.model });
   console.log(formatGate(summary));
 

@@ -13,6 +13,13 @@ import {
  * so a model that passes the gate is the model that runs the season.
  */
 
+/**
+ * Default to a free tier. Every eval is meant to be rehearsed at zero cost
+ * before a paid model is pointed at it, and defaulting to a paid provider
+ * invites an accidental bill on someone's first command.
+ */
+export const DEFAULT_PROVIDER = "gemini";
+
 export function arg(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
   const value = index >= 0 ? process.argv[index + 1] : undefined;
@@ -58,7 +65,7 @@ export function modelFromArgs(command: string): ModelChoice {
     process.exit(0);
   }
 
-  const name = arg("provider", "moonshot")!;
+  const name = arg("provider", DEFAULT_PROVIDER)!;
 
   if (!isProviderName(name)) {
     console.error(`\n  Unknown provider "${name}".`);

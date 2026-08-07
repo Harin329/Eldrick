@@ -40,9 +40,16 @@ floor, and passes only if the model raises it and retries.
 
 ### Free tiers
 
-`workers-ai`, `groq`, `gemini` and `openrouter` all have real free tiers. They
-exist here for exactly one purpose: proving the plumbing before you spend
-anything.
+**Gemini is the default for all three evals**, so nothing costs money until you
+deliberately switch. Get a key from [AI Studio](https://aistudio.google.com/apikey).
+
+It deliberately uses the **native** Google provider rather than Google's
+OpenAI-compatible shim. The shim has historically been fussier about tool
+schemas, and since every phase of this system is tool calls, that is not a place
+to accept friction. `workers-ai`, `groq` and `openrouter` are also available.
+
+Free tiers exist here for exactly one purpose: proving the plumbing before you
+spend anything.
 
 **Expect a free model to smoke-test cleanly and then fail the gate.** That is the
 useful result. It separates "my configuration is wrong" from "this model is not
