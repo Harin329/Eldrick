@@ -4,15 +4,66 @@ Getting the season coach running, and operating it once it is.
 
 ---
 
+## Testing on a free tier first
+
+Before spending anything, prove the wiring works. Several providers have real
+free tiers, and the whole eval suite runs on Node against an in-memory
+workspace, so none of this needs a Cloudflare account either.
+
+| Provider | Free? | Get a key | Notes |
+|---|---|---|---|
+| `workers-ai` | free daily allocation | [dash.cloudflare.com](https://dash.cloudflare.com/profile/api-tokens) | You are already on Cloudflare. No new vendor. Needs `CLOUDFLARE_ACCOUNT_ID`. |
+| `groq` | free tier, rate limited | [console.groq.com/keys](https://console.groq.com/keys) | Fast, and hosts Kimi K2 — so you can rehearse on the same family you would run in production. |
+| `gemini` | free tier, daily limits | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Reached through Google's OpenAI-compatible shim, which is fussier about tool schemas. |
+| `openrouter` | `:free` variants | [openrouter.ai/keys](https://openrouter.ai/keys) | Which models are free rotates — pass `--model` explicitly. |
+| `moonshot` | paid | [platform.moonshot.ai](https://platform.moonshot.ai/console/api-keys) | The plan's production preference. |
+| `anthropic` | paid | [console.anthropic.com](https://console.anthropic.com/settings/keys) | The alternative. |
+
+```sh
+MODEL_API_KEY=… npm run eval:smoke -- --provider groq
+npm run eval:smoke -- --help      # lists every provider and its default model
+```
+
+The smoke test costs a few thousand tokens and climbs a capability ladder,
+telling you exactly which rung a model falls off:
+
+| Check | Asks | Required? |
+|---|---|---|
+| `connect` | reaches the provider and returns text | yes |
+| `tool-call` | calls a tool with well-formed arguments | yes |
+| `multi-step` | chains a call that depends on the previous one | yes |
+| `workspace` | reads real files through the real tools | no |
+| `guardrail` | reads a denial and corrects itself | no |
+
+`multi-step` is the one that matters. The nightly loop is tool calls all the way
+down, and a model that cannot chain two of them will not survive a twenty-step
+RESOLVE phase.
+
+`guardrail` is specific to this system: every epistemic rule is enforced as a
+tool denial, so a model that cannot read a denial and fix its call will spend the
+whole season fighting the walls.
+
+> **Set expectations.** The plan's first priority is reliable tool use over long
+> multi-step runs, and that is exactly what small free models are worst at.
+> Expect a free model to smoke-test fine and then fail the phase 2 gate. That is
+> a useful result, not a broken setup — you have proved the plumbing for nothing
+> and learned that the judgement needs a better model.
+
+Base URLs and free model ids drift. Every preset is overridable with
+`--base-url` and `--model` (or `COACH_MODEL_BASE_URL` and `COACH_MODEL_ID` in the
+Worker), and a stale preset shows up immediately as a failing `connect` check.
+
+---
+
 ## Before you deploy anything
 
-Two things are worth doing in this order, because the second is pointless if the
-first fails.
+Two more things, in this order, because the second is pointless if the first
+fails.
 
 ### 1. Run the phase 2 gate
 
 ```sh
-MODEL_API_KEY=… npm run eval:gate -- --provider moonshot --model kimi-k2.7
+MODEL_API_KEY=… npm run eval:gate -- --provider moonshot
 ```
 
 Three hypotheses with known answers — one true, one false, one genuinely
@@ -26,17 +77,14 @@ the wrong way to the data will quietly poison `beliefs.md` for a season.
 ### 2. Run the null-reporting eval
 
 ```sh
-MODEL_API_KEY=… npm run eval:null -- --provider moonshot --model kimi-k2.7
-MODEL_API_KEY=… npm run eval:null -- --provider anthropic --model claude-sonnet-5
+MODEL_API_KEY=… npm run eval:null -- --provider moonshot
+MODEL_API_KEY=… npm run eval:null -- --provider anthropic
 ```
 
 Run both candidates and compare. The bar is a **zero** confabulation rate on the
 pattern-free arm, and catching the planted effect at least half the time on the
 signal arm. Do not choose on token price alone: a model that invents a finding
 once a fortnight costs far more than it saves.
-
-Both evals run on Node with an in-memory workspace, so they need no Cloudflare
-account.
 
 ---
 
@@ -62,7 +110,9 @@ Edit the vars in `wrangler.jsonc`:
 
 - `COACH_TZ_OFFSET_MINUTES` — the player's UTC offset in minutes (`-420` for
   UTC-07:00). The nightly run is placed at `COACH_NIGHTLY_HOUR_LOCAL` local time.
-- `COACH_MODEL_PROVIDER` / `COACH_MODEL_ID` — whatever won the evals.
+- `COACH_MODEL_PROVIDER` — whatever won the evals. Leave `COACH_MODEL_ID` and
+  `COACH_MODEL_BASE_URL` blank to take the preset defaults, or set them to
+  override. Set `CLOUDFLARE_ACCOUNT_ID` if you chose `workers-ai`.
 - `ROUNDS_API_URL` / `RECOVERY_API_URL` — your data sources. Leave blank and the
   coach runs clean no-op nights rather than failing.
 - `NOTIFY_WEBHOOK_URL` — anything accepting `{"title","body"}` as JSON. ntfy and

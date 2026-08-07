@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MockLanguageModelV4 } from "ai/test";
-import type { LanguageModelV4GenerateResult } from "@ai-sdk/provider";
 import { runTrial, summarise } from "../eval/null-reporting.js";
+import { availableTools, textResult, toolCallResult } from "./helpers/mock-model.js";
 
 /**
  * Tests for the eval itself.
@@ -22,47 +22,20 @@ type ToolCall = { name: string; input: unknown };
  * otherwise emits text to end the current phase. Without that, a script would
  * bleed across phase boundaries and call tools that were never offered.
  */
-/** Provider-level usage is structured, not flat — this keeps the mocks readable. */
-function usage(input: number, output: number): LanguageModelV4GenerateResult["usage"] {
-  return {
-    inputTokens: { total: input, noCache: input, cacheRead: 0, cacheWrite: 0 },
-    outputTokens: { total: output, text: output, reasoning: 0 },
-  };
-}
-
 function scriptedModel(script: ToolCall[]) {
   let step = 0;
   return new MockLanguageModelV4({
-    doGenerate: async (options): Promise<LanguageModelV4GenerateResult> => {
-      const available = new Set(
-        ((options.tools ?? []) as Array<{ name?: string }>).map((t) => t.name ?? ""),
-      );
+    doGenerate: async (options) => {
+      const available = availableTools(options);
       const current = script[step];
 
       // Nothing left to say in this phase — finish it and let the next begin.
       if (!current || !available.has(current.name)) {
-        return {
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: usage(100, 20),
-          content: [{ type: "text", text: "Done for this phase." }],
-          warnings: [],
-        };
+        return textResult("Done for this phase.");
       }
 
       step += 1;
-      return {
-        finishReason: { unified: "tool-calls", raw: "tool_calls" },
-        usage: usage(100, 40),
-        content: [
-          {
-            type: "tool-call",
-            toolCallId: `call-${step}`,
-            toolName: current.name,
-            input: JSON.stringify(current.input),
-          },
-        ],
-        warnings: [],
-      };
+      return toolCallResult(`call-${step}`, current.name, current.input);
     },
   });
 }

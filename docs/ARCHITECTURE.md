@@ -152,7 +152,29 @@ it, registered as a hypothesis whose prediction is that the belief *fails* to
 replicate. Beliefs are never deleted — a fallen belief gets a dated amendment
 appended beneath it.
 
-## Two evals, not one
+## One provider registry, read by everything
+
+`src/agent/providers.ts` is the single list of model providers, and both the
+Worker and the eval CLIs resolve models through the same `createModelFrom`. That
+is deliberate: a model that passed the gate is then definitely the model that
+runs in production, rather than something that resembles it.
+
+Everything except Anthropic speaks the OpenAI wire format, so `createOpenAICompatible`
+covers Moonshot, Groq, Gemini, OpenRouter and Cloudflare Workers AI with nothing
+but a different base URL — no extra dependencies, and no per-vendor SDK version
+to keep in step.
+
+Four of those have real free tiers, which exist for one purpose: proving the
+plumbing before spending anything. `npm run eval:smoke` is the check that uses
+them, and it is explicit that a clean smoke run means the configuration is
+right, not that the model is good enough.
+
+Preset base URLs and free model ids drift, and could not be verified from the
+build sandbox (outbound requests are proxied). Both are overridable at every
+layer, and a stale preset surfaces immediately as a failing `connect` check
+carrying the provider's own key URL.
+
+## Three evals, not one
 
 The plan calls the null-reporting test decisive for model selection. As stated
 it is one-armed, and a one-armed null test is trivially gamed: a model that
@@ -172,7 +194,15 @@ known answers (true, false, inconclusive). Confirming the false one exits with a
 distinct code, because the plan is explicit that it means stop and fix the
 prompt.
 
-**Both fixtures are themselves tested.** If the "pattern-free" data contains a
+`npm run eval:smoke` sits below both and is not from the plan. It exists because
+the two real evals cost money and answer a question you cannot ask until the
+plumbing works: it climbs a capability ladder — connect, call a tool, chain two
+dependent calls, use the real workspace tools, recover from a guardrail denial —
+and reports which rung a model falls off. Run against a free tier, it separates
+"my configuration is wrong" from "this model is not good enough", which are very
+different problems with very different fixes.
+
+**All three fixtures are themselves tested.** If the "pattern-free" data contains a
 pattern, a model that finds it is marked wrong for being right and the model
 decision is corrupted. `test/synthetic.test.ts` and `test/phase2-gate.test.ts`
 check the planted truths with the same statistics the coach uses. This caught a
@@ -205,9 +235,15 @@ Everything below the model boundary is tested and both typechecks pass;
 
 - Nothing has been deployed to Cloudflare. The DO, alarm, backends and workspace
   sync are exercised only against the package's type surface.
-- Neither eval has been run against a real model — no API keys. They are tested
-  with scripted mock models, which proves the harness and the scoring, not any
-  model's behaviour.
+- No eval has been run against a real model — no API keys. All three are tested
+  with scripted mock models (including ones with deliberate capability ceilings,
+  to check the smoke ladder identifies the right rung), which proves the harness
+  and the scoring, not any model's behaviour.
+- **Provider base URLs are unverified.** Outbound requests from the build sandbox
+  are proxied, so the preset endpoints could not be probed. They are written from
+  each vendor's documented OpenAI-compatible path, every one is overridable, and
+  a wrong URL fails the smoke test's first check with the provider's key URL
+  attached. Check `connect` passes before reading anything into a later failure.
 - The `@cloudflare/computer` package is days old and marked preview. API names
   here were read from its shipped types rather than from memory, but they will
   move.

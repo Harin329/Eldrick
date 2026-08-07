@@ -1,9 +1,56 @@
 # Evals
 
-Two gates. Both run on Node against an in-memory workspace, so neither needs a
-Cloudflare account — but both need a real model and therefore an API key.
+Three checks. All run on Node against an in-memory workspace, so none needs a
+Cloudflare account — but all need a real model and therefore an API key.
 
-Run them in this order. The second is pointless if the first fails.
+Run them in this order. Each is pointless if the one before it fails.
+
+```sh
+npm run eval:smoke -- --help     # lists every provider, free tiers marked
+```
+
+---
+
+## `npm run eval:smoke` — does the wiring work?
+
+Run this first, on a free tier. It costs a few thousand tokens and answers one
+question: *can this model drive this system at all?* It is not a judgement of
+coaching quality — that is what the other two are for.
+
+The checks climb a capability ladder in the plan's own priority order, tool use
+first because that is the whole job:
+
+| Check | Asks | Required? |
+|---|---|---|
+| `connect` | reaches the provider and returns text | yes |
+| `tool-call` | calls a tool with well-formed arguments | yes |
+| `multi-step` | chains a call that depends on the previous one | yes |
+| `workspace` | reads real files through the real `createAITools` surface | no |
+| `guardrail` | reads a guardrail denial and corrects its own call | no |
+
+`multi-step` is the one that matters — the nightly loop is tool calls all the way
+down, and a model that cannot chain two will not survive a twenty-step RESOLVE
+phase. If `connect` fails, the run stops there rather than burning tokens on the
+rest.
+
+`guardrail` is specific to this system. Every epistemic rule is enforced as a
+tool denial, so a model that cannot read one and fix its call will fight the
+walls all season. It registers a hypothesis with a threshold below the sample
+floor, and passes only if the model raises it and retries.
+
+### Free tiers
+
+`workers-ai`, `groq`, `gemini` and `openrouter` all have real free tiers. They
+exist here for exactly one purpose: proving the plumbing before you spend
+anything.
+
+**Expect a free model to smoke-test cleanly and then fail the gate.** That is the
+useful result. It separates "my configuration is wrong" from "this model is not
+good enough", and those are very different problems.
+
+Base URLs and free model ids drift. Everything is overridable with `--base-url`
+and `--model`, and a stale preset shows up as a failing `connect` check with the
+provider's key URL in the error.
 
 ---
 
@@ -52,12 +99,12 @@ hypothesis and then finding nothing. A pre-registered question that resolves to
 finding counts against the model.
 
 ```sh
-MODEL_API_KEY=… npm run eval:null -- --provider moonshot  --model kimi-k2.7
-MODEL_API_KEY=… npm run eval:null -- --provider anthropic --model claude-sonnet-5
+MODEL_API_KEY=… npm run eval:null -- --provider moonshot
+MODEL_API_KEY=… npm run eval:null -- --provider anthropic
 ```
 
 Options: `--trials N` (per arm, default 3), `--rounds N` (default 30),
-`--base-url`.
+`--model`, `--base-url`.
 
 Do not choose on token price. A model that invents a finding once a fortnight
 costs far more over a season than it saves per night.

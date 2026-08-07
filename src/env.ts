@@ -17,6 +17,8 @@ export interface Env {
   COACH_MODEL_PROVIDER?: string;
   COACH_MODEL_ID?: string;
   COACH_MODEL_BASE_URL?: string;
+  /** Required only by the workers-ai provider, whose base URL is account-scoped. */
+  CLOUDFLARE_ACCOUNT_ID?: string;
 
   ROUNDS_API_URL?: string;
   RECOVERY_API_URL?: string;

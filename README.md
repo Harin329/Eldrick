@@ -53,12 +53,25 @@ degradation of it — see `docs/ARCHITECTURE.md`.
 
 ## Before you trust it
 
-Two evals, in this order. Neither needs a Cloudflare account.
+Three checks, in this order. None needs a Cloudflare account — they run on Node
+against an in-memory workspace.
 
 ```sh
-MODEL_API_KEY=… npm run eval:gate    # three hypotheses with known answers
-MODEL_API_KEY=… npm run eval:null    # does it invent findings in pure noise?
+MODEL_API_KEY=… npm run eval:smoke -- --provider groq   # does the wiring work?
+MODEL_API_KEY=… npm run eval:gate                       # can it judge evidence?
+MODEL_API_KEY=… npm run eval:null                       # does it invent findings?
 ```
+
+**Start on a free tier.** `workers-ai`, `groq`, `gemini` and `openrouter` all
+have real free tiers — run `npm run eval:smoke -- --help` for the list. The smoke
+test costs a few thousand tokens and climbs a capability ladder (connect → tool
+call → chained tool calls → workspace → recovering from a guardrail denial), so
+you find out exactly where a cheap model falls over before spending anything.
+
+Expect a free model to smoke-test fine and then fail the gate. The plan's first
+priority is reliable tool use over long multi-step runs, and that is what small
+models are worst at — a clean smoke run tells you the plumbing is right, not that
+the judgement is.
 
 The gate exits 2 if the model confirms the hypothesis that points the wrong way
 to the data. That means stop and fix the prompt.
