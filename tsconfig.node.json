@@ -1,0 +1,18 @@
+{
+  // Tests and the model-selection eval. These run on Node, not workerd, so they
+  // get @types/node. The Worker source under src/ is checked by tsconfig.json
+  // against @cloudflare/workers-types; keeping the two apart avoids ambiguous
+  // globals like fetch and Request resolving to the wrong platform's types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Both, because the tests import Worker source. workers-types is written to
+    // coexist with @types/node; the Worker build itself still uses the stricter
+    // workers-only tsconfig.json.
+    "types": ["node", "@cloudflare/workers-types"],
+    "lib": ["es2023", "dom"],
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["test/**/*.ts", "eval/**/*.ts", "src/**/*.ts"],
+  "exclude": ["node_modules"]
+}
