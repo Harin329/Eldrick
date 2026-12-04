@@ -1,0 +1,81 @@
+name: Update
+
+# Ships a new JS bundle to phones already running a build from the preview
+# channel. No rebuild, no install: the app picks it up the next time it's
+# opened. This runs on every push to main that touches the app, because it
+# costs nothing and is how most changes reach the phone.
+#
+# It only carries JavaScript. Anything that changes native code (a new
+# native package, a permission, the icon, app.json's native keys) needs a
+# Build instead. The fingerprint runtime version keeps that safe: a phone on
+# an older build only gets updates made for its exact native code, and keeps
+# running the last one that matched.
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**']
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  # Until the EXPO_TOKEN secret is added and app.json is linked to an EAS
+  # project, skip quietly instead of failing every push.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -n "$EXPO_TOKEN" ] && node -e 'process.exit(require("./app.json").expo.extra?.eas?.projectId ? 0 : 1)'; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping the update: add the EXPO_TOKEN secret and link the EAS project first (see mobile/README.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # An update reaches the phone in seconds with no review step in front
+      # of it, so this is the only gate there is.
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+      # The commit message goes through the environment, never pasted into
+      # the script: it is arbitrary text, and a quote or $(...) in it would
+      # break or run as a command. Only the subject line is kept.
+      - name: Publish the update
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          MESSAGE="$(printf '%s\n' "${COMMIT_MESSAGE:-manual update}" | head -n 1)"
+          # Records the commit in the bundle, for Play -> App.
+          node scripts/stamp-release.js
+          # By channel, not branch: the app asks for its channel, and an
+          # update published to a branch no channel points at goes nowhere.
+          eas update --channel preview --message "$MESSAGE" --non-interactive

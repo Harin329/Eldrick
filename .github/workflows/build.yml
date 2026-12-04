@@ -1,0 +1,63 @@
+name: Build
+
+# Run this from the GitHub mobile app or github.com in a phone browser:
+# Actions -> Build -> Run workflow. A build is a deliberate act, so it is
+# workflow_dispatch rather than push, and you can start it from anywhere.
+#
+# You need a build (not an update) whenever native code changes: a new
+# native package, a permission, the icon, or app.json's native keys.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which platform to build
+        type: choice
+        default: ios
+        options: [ios, android, all]
+      profile:
+        description: preview installs straight from a link; production goes to the store
+        type: choice
+        default: preview
+        options: [preview, production]
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # A broken build costs a whole build cycle to find out about on the
+      # phone.
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+      # --no-wait returns as soon as the build is queued. Expo emails the
+      # install link when it finishes, so the Action doesn't sit in the queue.
+      - name: Queue the build
+        run: |
+          # Records the commit in the bundle, for Play -> App. EAS uploads
+          # the working tree, so the stamped file goes with it.
+          node scripts/stamp-release.js
+          eas build \
+            --platform ${{ inputs.platform }} \
+            --profile ${{ inputs.profile }} \
+            --non-interactive \
+            --no-wait

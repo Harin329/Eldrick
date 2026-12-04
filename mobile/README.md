@@ -22,7 +22,7 @@ npm install
 npx expo start        # open in Expo Go, or a dev build
 ```
 
-All native modules used (camera, sqlite, video, haptics, file-system, crypto) ship in Expo Go, so a dev build isn't needed yet. The camera needs a real device.
+All native modules used (camera, sqlite, video, haptics, file-system, crypto, updates) ship in Expo Go, so a dev build isn't needed for development. Updates are off in Expo Go. The camera needs a real device.
 
 ```bash
 npm run typecheck
@@ -30,7 +30,35 @@ npm run lint
 npm test              # challenge seeding, pairwise ranking, condition, scorecard stats
 ```
 
-Builds go through EAS (`eas.json` has development / preview / production profiles). Run `npx eas-cli@latest init` once to link the project before the first build.
+## Shipping
+
+`ios/` and `android/` are generated from `app.json` by EAS, so they aren't committed. JavaScript and native code travel differently, so there are two workflows in `.github/workflows/`.
+
+**Update** (`update.yml`) runs on every push to `main` that touches `mobile/`. It publishes the new JavaScript to the `preview` channel. No build, no install. Most changes are pure TypeScript, so this is the normal path. The app checks for an update when it starts and whenever it comes back to the foreground, and restarts into it as soon as it has downloaded, so a push shows up a moment after you next open the app (`src/hooks/use-latest-update.ts`). The restart waits while you're recording the daily shot, finishing a round or adding a course, so it never throws that away. Play → App (at the bottom) shows the app version, the commit the phone is running (with its message), the channel, the runtime version and whether it's an update or the built-in code, with a Check for update button, so a missing update can be diagnosed from the phone.
+
+Both workflows record the commit by running `node scripts/stamp-release.js`, which writes `src/release.json` just before publishing. The committed copy is blank. For a build made from a computer, run it first if you want the commit recorded, then `git checkout src/release.json`. It isn't part of the runtime version, so it never affects which updates a build gets.
+
+**Build** (`build.yml`) is started by hand from the GitHub mobile app or github.com: Actions → Build → Run workflow. EAS builds it on Expo's machines and emails an install link. The `preview` profile is ad hoc internal distribution, so the link installs straight onto a registered iPhone. You need a build, not an update, whenever native code changes: a new native package, a permission, the icon, app.json's native keys, or `package.json`'s scripts.
+
+Both run the typecheck, lint and tests first. An update has no review step in front of it, so that gate is the only one there is.
+
+`runtimeVersion` uses the `fingerprint` policy. It is computed from the native side of the project, so an update is only offered to a build whose native code matches it exactly. A phone on an older build never gets JavaScript that expects native code it doesn't have; it keeps running the last update that matched. The cost is that after any native change you need a new build before further updates reach you.
+
+### One-time setup
+
+1. Create an access token on expo.dev and save it as the `EXPO_TOKEN` repository secret on GitHub (each repository needs its own). Until it's there, the Update workflow skips itself instead of failing.
+2. Link the EAS project: `npx eas-cli@latest init` writes `extra.eas.projectId` into `app.json`. Commit it. `app.config.js` turns that ID into the update URL, so nothing else needs configuring. Until it's committed, updates are off in any build and the Update workflow skips itself.
+3. Make the first build on a computer, because Apple credentials are set up interactively once:
+
+   ```bash
+   npx eas-cli@latest build --platform ios --profile preview
+   ```
+
+   If the phone isn't registered for ad hoc installs yet, run `npx eas-cli@latest device:create` first. Then install the build from the link.
+
+Do step 2 before step 3. The project ID is part of the fingerprint, so a build made before it is committed won't match the updates CI publishes. The first build also has to be a real build, because an update can't deliver the code that receives updates.
+
+After that it's phone-only: push to `main` for an update, or tap Run workflow for a build.
 
 ## Layout
 

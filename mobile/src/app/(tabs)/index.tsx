@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { BuildInfo } from '@/components/build-info';
 import { RoundRow } from '@/components/round-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Empty, Screen, SectionTitle } from '@/components/ui';
@@ -103,6 +104,8 @@ export default function PlayScreen() {
           </Card>
         </>
       ) : null}
+
+      <BuildInfo />
     </Screen>
   );
 }

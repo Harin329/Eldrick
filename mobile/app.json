@@ -3,6 +3,14 @@
     "name": "Eldrick",
     "slug": "eldrick",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "requestHeaders": {
+        "expo-channel-name": "preview"
+      }
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eldrick",
