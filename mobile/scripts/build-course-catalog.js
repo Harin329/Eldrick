@@ -2,8 +2,8 @@
 // the Add course screen instead of typing in the pars.
 //
 // The course list comes from the Pro-U1 course picker's offline snapshot of
-// TheGrint's directory (every Washington and British Columbia course, with
-// its page URL). That has the total par but not the par of each hole, so
+// TheGrint's directory (every Washington course, and every Canadian one west
+// of 114.5°W, with its page URL). Alberta courses in that strip are dropped. That has the total par but not the par of each hole, so
 // this reads the scorecard from each course's page on TheGrint. A course
 // whose page has no readable scorecard is left out rather than guessed.
 //
@@ -16,6 +16,41 @@ const path = require('path');
 const REGIONS = { canada: 'BC', 'us/washington': 'WA' };
 const DELAY_MS = 800;
 const OUT = path.join(__dirname, '..', 'src', 'data', 'courses.json');
+
+/**
+ * The BC–Alberta border: the continental divide from the US border up to
+ * Yellowhead Pass, then 120°W. Points are [latitude, longitude]; between
+ * them it's a straight line, close enough to put every border town with a
+ * golf course on the right side (Elkford and Golden in BC; Kananaskis,
+ * Banff, Jasper and Grande Cache in Alberta).
+ */
+const DIVIDE = [
+  [49.0, -114.06],
+  [49.63, -114.69], // Crowsnest Pass
+  [50.0, -114.72],
+  [50.53, -115.2],
+  [50.87, -115.65],
+  [51.17, -115.9],
+  [51.45, -116.29], // Kicking Horse Pass
+  [52.0, -116.9],
+  [52.45, -117.4],
+  [52.89, -118.46], // Yellowhead Pass
+  [53.8, -120.0],
+];
+
+function inBritishColumbia({ lat, lng }) {
+  if (lat >= 60) return false; // Yukon and the Northwest Territories
+  if (lat >= DIVIDE[DIVIDE.length - 1][0]) return lng < -120;
+  for (let i = 1; i < DIVIDE.length; i++) {
+    const [lat1, lng1] = DIVIDE[i - 1];
+    const [lat2, lng2] = DIVIDE[i];
+    if (lat <= lat2) {
+      const border = lng1 + ((Math.max(lat, lat1) - lat1) / (lat2 - lat1)) * (lng2 - lng1);
+      return lng < border;
+    }
+  }
+  return false;
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -50,6 +85,12 @@ function parsePars(html) {
   return null;
 }
 
+/** TheGrint's city, without a province or state standing in for it or tacked on. */
+function cleanCity(city) {
+  const trimmed = (city ?? '').replace(/,\s*(b\.?c\.?|wa)$/i, '').trim();
+  return /^(british columbia|washington|bc|wa)$/i.test(trimmed) ? '' : trimmed;
+}
+
 function displayName(course) {
   return course.variant ? `${course.clubName} – ${course.variant}` : course.clubName;
 }
@@ -66,6 +107,7 @@ async function main() {
 
   for (const [region, label] of Object.entries(REGIONS)) {
     for (const course of snapshot.regions[region] ?? []) {
+      if (label === 'BC' && !inBritishColumbia(course)) continue;
       let pars = null;
       try {
         const res = await fetch(course.url, { headers: { 'User-Agent': 'eldrick-course-catalog' } });
@@ -77,7 +119,7 @@ async function main() {
       if (!pars || (course.holes && pars.length !== course.holes)) {
         skipped.push(`${name} (${course.url})`);
       } else {
-        catalog.push({ id: course.id, name, city: course.city ?? '', region: label, pars });
+        catalog.push({ id: course.id, name, city: cleanCity(course.city), region: label, pars });
       }
       process.stdout.write(`\r${catalog.length} read, ${skipped.length} skipped`);
       await sleep(DELAY_MS);
@@ -94,4 +136,6 @@ async function main() {
   if (skipped.length) console.log(`Skipped (no readable scorecard):\n  ${skipped.join('\n  ')}`);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { cleanCity, inBritishColumbia, parsePars };
