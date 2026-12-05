@@ -18,6 +18,7 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.harinwu.eldrick",
+      "appleTeamId": "35ZK849627",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -62,6 +63,16 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0cf96a69-6189-4d18-b47e-e374ed08d3ef"
+      }
+    }
   }
 }
