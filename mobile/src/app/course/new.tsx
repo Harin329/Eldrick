@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { CourseSearch } from '@/components/course-search';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen, SectionTitle, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -39,13 +40,22 @@ export default function NewCourseScreen() {
 
   return (
     <Screen>
+      <SectionTitle>Find it</SectionTitle>
+      <CourseSearch
+        autoFocus
+        onPick={(course) => {
+          setName(course.name);
+          setCity(course.city);
+          setPars(course.pars);
+        }}
+      />
+
       <SectionTitle>Course</SectionTitle>
       <TextInput
         value={name}
         onChangeText={setName}
         placeholder="Name"
         placeholderTextColor={theme.textSecondary}
-        autoFocus
         style={inputStyle}
       />
       <TextInput
