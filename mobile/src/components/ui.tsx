@@ -22,6 +22,9 @@ export function Screen({ children, tabbed = false }: { children: ReactNode; tabb
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentInsetAdjustmentBehavior="automatic"
+      // A tap on a button or search result works while the keyboard is up,
+      // instead of only closing the keyboard.
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.screen,
         {

@@ -9,6 +9,7 @@ Track and rank the golf courses you've played. Expo (SDK 58) + React Native, iOS
   - *Beauty* and *design* are ranked pairwise: after your first round at a course you answer "which was more beautiful?" a few times and it's binary‑inserted into your list (~log₂ n questions). Position maps to a 1–10 score.
   - *Condition* is rated per round (greens, fairways, tee boxes, bunkers, 1–5 each) and blended with a 90‑day half‑life, so this month counts more than last year.
   - *Overall* is a weighted blend you control from the Rankings tab.
+- **Course list.** Adding a course starts with a search over every BC and WA course on TheGrint; picking one fills in the name, city and the par of each hole. Anything not on the list can still be typed in.
 - **Scorecard.** Hole‑by‑hole strokes, putts, fairway (left / hit / right), penalties → score to par, putts, FIR, GIR.
 - **Reel.** Every captured shot, with the reaction inset, per course and across all courses.
 
@@ -67,7 +68,7 @@ src/app/                 routes (Expo Router)
   (tabs)/index.tsx       Play — start / continue a round, recent rounds
   (tabs)/rankings.tsx    Overall / Beauty / Design / Condition, weights
   (tabs)/reel.tsx        all captured shots
-  course/new.tsx         add a course (name, city, pars)
+  course/new.tsx         add a course: search the list, or name, city, pars
   course/[id].tsx        scores, re-rank, reel, rounds
   round/[id]/index.tsx   hole-by-hole entry + daily-shot prompt
   round/[id]/capture.tsx shot clip + reaction capture
@@ -79,11 +80,13 @@ src/lib/                 pure logic (unit tested)
   overall.ts             weighted blend
   scorecard.ts           stats + written-totals checksum
   media.ts               clip storage (relative paths)
+  catalog.ts             searching the BC / WA course list
+src/data/courses.json    that list, from scripts/build-course-catalog.js
 src/db/                  SQLite schema/migrations, queries, useQuery hook
 ```
 
 ## Next up
 
 - **Scorecard scan.** `checkTotals` in `src/lib/scorecard.ts` is the checksum: compare the handwritten OUT / IN / TOT boxes to the per-hole numbers a vision model read, and flag the holes to confirm. The model call belongs behind a small Worker endpoint, not an API key in the app.
-- **Course data.** Pars are entered by hand. A course database would fill pars/yardages and hole GPS, which would let the capture prompt fire from a geofence instead of from the hole you're scoring.
+- **Course data.** Pars for BC and WA come from TheGrint (`src/data/courses.json`). To refresh it, run `node scripts/build-course-catalog.js path/to/pro-u1/src/data/golf/snapshot.json`: the course list comes from the Pro-U1 course picker's snapshot of TheGrint's directory, and the pars from each course's scorecard page. Hole GPS is still missing; it would let the capture prompt fire from a geofence instead of from the hole you're scoring.
 - **Friends.** Comparisons are logged in a `comparisons` table so rankings can be refit (Bradley–Terry) or shared later; the seeded challenge already lines up across players.
